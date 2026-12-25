@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10090c">
+<meta name="description" content="ÉLEÓNÓRA — виртуальный артист. Музыка, в которой живут чувства.">
+<title>ÉLEÓNÓRA — Official Artist Website</title>
+<style>
+:root{
+  --bg:#10090c;--panel:#1b0b11;--panel2:#260e18;
+  --gold:#d9ad62;--cream:#f5e9d8;--muted:#c8b8a6;
+  --heroTint:rgba(23,7,14,.20)
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:82px}
+body{margin:0;background:var(--bg);color:var(--cream);font-family:Arial,Helvetica,sans-serif;transition:background .45s,color .45s}
+a{color:inherit;text-decoration:none}
+button,select{font:inherit}
+.shell{width:min(1240px,92%);margin:auto}
+header{height:76px;position:absolute;z-index:5;inset:0 0 auto;background:linear-gradient(#0c0609d9,transparent);border-bottom:1px solid #ffffff18}
+.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:22px}
+.logo{font:500 29px Georgia,serif;letter-spacing:.13em;color:var(--gold);white-space:nowrap}
+nav{display:flex;align-items:center;gap:clamp(14px,2.6vw,34px);font-size:12px;color:#f4e8d8;letter-spacing:.04em}
+nav a{opacity:.88}
+nav a:hover{color:var(--gold);opacity:1}
+.navright{display:flex;align-items:center;gap:16px}
+.lang{background:#12090dbb;color:var(--gold);border:1px solid #b98b4d88;padding:8px 10px;border-radius:20px;font-size:11px}
+.social{display:flex;gap:12px;font-size:12px;font-weight:bold;color:#f1dfc8}
+.social a:hover{color:var(--gold)}
+.hero{
+  min-height:730px;height:94vh;max-height:940px;position:relative;
+  display:flex;align-items:center;overflow:hidden;
+  background:
+    linear-gradient(90deg,rgba(9,4,7,.04) 0%,rgba(14,5,10,.08) 40%,rgba(12,4,8,.38) 100%),
+    linear-gradient(0deg,var(--bg) 0%,transparent 22%,transparent 84%,#10070bc2 100%),
+    url('assets/eleonora-hero.jpeg') center 35%/cover no-repeat
+}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,transparent 40%,var(--heroTint) 100%);pointer-events:none}
+.hero-copy{position:relative;z-index:1;width:min(600px,48%);margin-left:auto;margin-right:7%;text-align:center;padding-top:58px;text-shadow:0 2px 18px #10060b}
+.eyebrow,.kicker{font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
+h1{font:500 clamp(54px,7vw,94px)/.95 Georgia,serif;letter-spacing:.12em;color:#f1c878;margin:20px 0 12px}
+.rule{width:68%;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:22px auto;position:relative}
+.rule:after{content:"✥";position:absolute;left:50%;top:50%;transform:translate(-50%,-55%);background:#241019;color:var(--gold);padding:0 12px}
+.tagline{font:italic clamp(21px,2.4vw,30px) Georgia,serif;color:#f2dfc9;margin:26px 0 42px}
+.current-label{font-size:10px;letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
+.album-title{font:italic clamp(42px,6vw,76px) Georgia,serif;color:#eec47b;margin:12px 0 8px}
+.album-meta{font-size:10px;letter-spacing:.32em;color:#e8d4bd;margin:14px 0 28px}
+.actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--gold);border-radius:30px;padding:13px 22px;font-size:12px;letter-spacing:.04em;display:inline-flex;align-items:center;gap:9px;cursor:pointer;background:#13080d88;color:var(--cream);transition:.2s}
+.btn.primary{background:linear-gradient(110deg,#f3d18c,#bd873c);color:#1b0c0c;border-color:#e7bd76;font-weight:600}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.hero-arrows{position:absolute;z-index:2;inset:50% 22px auto;display:flex;justify-content:space-between;pointer-events:none}
+.arrow{pointer-events:auto;border:0;background:transparent;color:var(--gold);font:42px Georgia;cursor:pointer;text-shadow:0 2px 12px #000}
+.dots{display:flex;gap:12px;justify-content:center;margin-top:25px}
+.dot{width:8px;height:8px;border:1px solid var(--gold);border-radius:50%;background:transparent;padding:0;cursor:pointer}
+.dot.active{background:var(--gold)}
+.music-panel{
+  position:relative;z-index:2;margin:-2px auto 0;width:min(1320px,96%);
+  padding:24px clamp(16px,4vw,46px);display:grid;
+  grid-template-columns:205px 1fr 1.1fr;gap:35px;align-items:center;
+  background:linear-gradient(120deg,#1a090fef,#230c16f5);
+  border:1px solid #b88b4b77;border-radius:18px;box-shadow:0 18px 55px #0007
+}
+.cover{width:100%;aspect-ratio:1;object-fit:cover;border:1px solid var(--gold);border-radius:8px;box-shadow:0 10px 35px #0009}
+.tracks{list-style:none;margin:0;padding:0}
+.tracks li{display:grid;grid-template-columns:30px 1fr 42px 24px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #a57c4933;font-size:13px}
+.tracks li:last-child{border:0}
+.num{color:var(--gold)}
+.duration{color:#bba994;text-align:right;font-size:11px}
+.play{color:var(--gold);background:none;border:0;font-size:15px;opacity:.55;cursor:default}
+.album-picker{border-left:1px solid #a57c4944;padding-left:28px}
+.picker-title{font:12px Georgia,serif;letter-spacing:.24em;color:var(--gold);text-align:center;margin-bottom:18px}
+.album-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.album-card{padding:0;border:1px solid #9e794c66;border-radius:9px;overflow:hidden;background:#12090d;color:var(--cream);cursor:pointer;text-align:center;transition:.25s}
+.album-card.selected{border:2px solid var(--gold);transform:translateY(-3px)}
+.album-art{aspect-ratio:1;display:flex;align-items:end;justify-content:center;padding:10px;background:linear-gradient(145deg,#8a4a4c,#321421 62%,#10090c);font:italic 19px Georgia,serif;color:#f3d39a}
+.album-card:nth-child(2) .album-art{background:linear-gradient(145deg,#929292,#34343b 55%,#090a0d);color:#fff}
+.album-card:nth-child(3) .album-art{background:linear-gradient(145deg,#d18a4e,#743b2d 55%,#25131a);color:#fff0d4}
+.album-card span{display:block;padding:9px 4px;font-size:10px;letter-spacing:.06em}
+.platforms{padding:34px 16px 78px;text-align:center}
+.platform-title{display:flex;align-items:center;gap:20px;justify-content:center;color:var(--cream);font:18px Georgia,serif;margin-bottom:23px}
+.platform-title:before,.platform-title:after{content:"";height:1px;max-width:230px;flex:1;background:linear-gradient(90deg,transparent,var(--gold))}
+.platform-title:after{transform:scaleX(-1)}
+.platform-list{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.platform{border:1px solid #a77d4a88;border-radius:24px;padding:12px 18px;color:#ead8bd;font-size:12px;background:#180b10;opacity:.85}
+section.info{padding:90px 0;background:linear-gradient(130deg,var(--panel),var(--bg))}
+.info h2{font:italic 48px Georgia,serif;color:var(--gold);margin:12px 0}
+.info p{max-width:720px;color:var(--muted);line-height:1.9;font-size:15px}
+footer{padding:26px;text-align:center;border-top:1px solid #a77d4a33;color:#9d8978;font-size:10px;letter-spacing:.2em}
+@media(max-width:900px){
+  nav{display:none}
+  .music-panel{grid-template-columns:150px 1fr;gap:22px}
+  .album-picker{grid-column:1/-1;border-left:0;border-top:1px solid #a57c4944;padding:20px 0 0}
+  .hero-copy{width:52%;margin-right:4%}
+}
+@media(max-width:620px){
+  header{height:64px}
+  .logo{font-size:21px;letter-spacing:.09em}
+  .social{display:none}
+  .hero{height:820px;min-height:0;max-height:none;align-items:flex-end;background-position:34% center}
+  .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#10090c 0%,rgba(16,9,12,.76) 30%,transparent 75%)}
+  .hero-copy{
+    width:100%;max-width:100%;margin:0;padding:0 12px 54px;
+    overflow:visible
+  }
+  .hero-copy h1{
+    font-size:clamp(29px,8vw,42px);
+    letter-spacing:.04em;white-space:nowrap;margin:16px 0 12px
+  }
+  .eyebrow{font-size:9px;letter-spacing:.25em}
+  .tagline{font-size:22px;margin:18px 0 24px}
+  .hero-arrows{inset:43% 5px auto}
+  .music-panel{width:94%;grid-template-columns:100px 1fr;padding:15px;gap:15px}
+  .tracks li{font-size:11px;grid-template-columns:22px 1fr 32px 18px;gap:5px;padding:10px 0}
+  .duration{font-size:10px}
+  .album-picker{grid-column:1/-1}
+  .album-cards{gap:8px}
+  .album-art{font-size:15px}
+  .album-card span{font-size:9px}
+  .platforms{padding-top:28px}
+  .platform-title{font-size:15px}
+  .platform{padding:10px 13px;font-size:11px}
+  .info h2{font-size:38px}
+}
+@media(max-width:360px){
+  .logo{font-size:18px}
+  .hero-copy h1{font-size:29px}
+  .music-panel{grid-template-columns:82px 1fr}
+}
+</style>
+</head>
+<body>
+<header><div class="shell nav">
+<a class="logo" href="#home">ÉLEÓNÓRA</a>
+<nav>
+<a href="#home" data-t="home">Главная</a><a href="#music" data-t="music">Музыка</a>
+<a href="#albums" data-t="albums">Альбомы</a><a href="#about" data-t="about">Обо мне</a>
+<a href="#news" data-t="news">Новости</a><a href="#contact" data-t="contact">Контакты</a>
+</nav>
+<div class="navright">
+<select class="lang" id="lang" aria-label="Выбрать язык">
+<option value="ru">RU</option><option value="kz">KZ</option><option value="en">EN</option>
+</select>
+<div class="social"><a href="#contact" aria-label="Instagram">◎</a><a href="#contact" aria-label="TikTok">♪</a><a href="#contact" aria-label="VK">ᴠκ</a><a href="#contact" aria-label="YouTube">▶</a></div>
+</div>
+</div></header>
+<main>
+<section class="hero" id="home">
+<div class="hero-copy">
+<div class="eyebrow" data-t="eyebrow">ВИРТУАЛЬНЫЙ АРТИСТ</div>
+<h1>ÉLEÓNÓRA</h1>
+<div class="eyebrow">OFFICIAL ARTIST WEBSITE</div>
+<div class="rule"></div>
+<p class="tagline" data-t="tagline">Музыка, в которой живут чувства.</p>
+<div class="current-label" data-t="current">ТЕКУЩИЙ АЛЬБОМ</div>
+<div class="album-title" id="heroAlbum">Сердце моё</div>
+<div class="album-meta" id="heroMeta">5 КОМПОЗИЦИЙ</div>
+<div class="actions">
+<a class="btn primary" href="#music" data-t="listen">▶ Слушать альбом</a>
+<a class="btn" href="#music" data-t="allTracks">♬ Все треки</a>
+</div>
+<div class="dots" id="dots"></div>
+</div>
+<div class="hero-arrows">
+<button class="arrow" id="prev" aria-label="Предыдущий альбом">‹</button>
+<button class="arrow" id="next" aria-label="Следующий альбом">›</button>
+</div>
+</section>
+<div class="music-panel" id="music">
+<img class="cover" src="assets/eleonora-hero.jpeg" alt="Визуальный образ ÉLEÓNÓRA" id="mainCover">
+<ol class="tracks" id="trackList">
+<li><span class="num">01</span><span>Ты не ценил мою любовь</span><span class="duration">—</span><span class="play">♪</span></li>
+<li><span class="num">02</span><span>Сердце моё</span><span class="duration">—</span><span class="play">♪</span></li>
+<li><span class="num">03</span><span>Между нами стены</span><span class="duration">—</span><span class="play">♪</span></li>
+<li><span class="num">04</span><span>Я больше не вернусь</span><span class="duration">—</span><span class="play">♪</span></li>
+<li><span class="num">05</span><span>Соңғы рет</span><span class="duration">—</span><span class="play">♪</span></li>
+</ol>
+<div class="album-picker" id="albums">
+<div class="picker-title" data-t="albumCollection">АЛЬБОМЫ ÉLEÓNÓRA</div>
+<div class="album-cards" id="albumCards"></div>
+</div>
+</div>
+<div class="platforms">
+<div class="platform-title" data-t="platformTitle">Слушай на всех площадках</div>
+<div class="platform-list">
+<span class="platform">✦ Яндекс Музыка</span><span class="platform">◉ Spotify</span>
+<span class="platform">● Apple Music</span><span class="platform">▣ VK Музыка</span>
+<span class="platform">▶ YouTube Music</span><span class="platform">♪ TikTok</span>
+</div>
+</div>
+<section class="info" id="about"><div class="shell">
+<div class="kicker" data-t="aboutKicker">ОБ АРТИСТКЕ</div>
+<h2 data-t="aboutTitle">Истории, рассказанные музыкой</h2>
+<p data-t="aboutText">ÉLEÓNÓRA — виртуальный артист. Виртуальный музыкальный образ, объединяющий технологии, голос и эмоции.</p>
+</div></section>
+<section class="info" id="news"><div class="shell">
+<div class="kicker" data-t="news">НОВОСТИ</div>
+<h2 data-t="newsTitle">Новый музыкальный путь</h2>
+<p data-t="newsText">Следите за новыми релизами и музыкальными историями ÉLEÓNÓRA.</p>
+</div></section>
+<section class="info" id="contact"><div class="shell">
+<div class="kicker" data-t="contact">КОНТАКТЫ</div>
+<h2 data-t="contactTitle">Сотрудничество</h2>
+<p data-t="contactText">Контактная информация и ссылки на официальные страницы появятся здесь.</p>
+</div></section>
+</main>
+<footer>ÉLEÓNÓRA · OFFICIAL ARTIST WEBSITE</footer>
+<script>
+"use strict";
+const albums=[
+ {title:"Сердце моё",meta:"5 КОМПОЗИЦИЙ",cover:"assets/eleonora-hero.jpeg",
+  theme:{bg:"#10090c",panel:"#1b0b11",panel2:"#260e18",gold:"#d9ad62",heroTint:"rgba(23,7,14,.20)"},
+  tracks:["Ты не ценил мою любовь","Сердце моё","Между нами стены","Я больше не вернусь","Соңғы рет"],real:true},
+ {title:"Следующий альбом",meta:"СКОРО",cover:null,
+  theme:{bg:"#090b10",panel:"#111720",panel2:"#1a2430",gold:"#b9c4d3",heroTint:"rgba(5,10,18,.55)"},
+  tracks:[],real:false},
+ {title:"Новый релиз",meta:"СКОРО",cover:null,
+  theme:{bg:"#160d09",panel:"#25140d",panel2:"#382014",gold:"#e3a66b",heroTint:"rgba(34,12,5,.43)"},
+  tracks:[],real:false}
+];
+let active=0;
+const byId=id=>document.getElementById(id);
+function render(){
+ const album=albums[active];
+ Object.entries(album.theme).forEach(([key,value])=>document.documentElement.style.setProperty("--"+key,value));
+ byId("heroAlbum").textContent=album.title;
+ byId("heroMeta").textContent=album.meta;
+ byId("mainCover").src=album.cover||"assets/eleonora-hero.jpeg";
+ byId("mainCover").style.filter=album.real?"none":(active===1?"grayscale(1)":"sepia(.45)");
+ byId("mainCover").alt="Визуальная тема: "+album.title;
+ byId("trackList").innerHTML=album.real
+  ? album.tracks.map((track,index)=>`<li><span class="num">${String(index+1).padStart(2,"0")}</span><span>${track}</span><span class="duration">—</span><span class="play" aria-hidden="true">♪</span></li>`).join("")
+  : '<li style="grid-column:1/-1;color:var(--muted);line-height:1.7">Трек-лист этого альбома появится после релиза.</li>';
+ byId("albumCards").innerHTML=albums.map((item,index)=>
+  `<button type="button" class="album-card ${index===active?"selected":""}" data-album="${index}" aria-pressed="${index===active}">
+   <div class="album-art">${item.real?"Сердце моё":(index===1?"Новый звук":"Новый релиз")}</div><span>${item.title}</span>
+  </button>`).join("");
+ byId("dots").innerHTML=albums.map((item,index)=>
+  `<button type="button" class="dot ${index===active?"active":""}" data-dot="${index}" aria-label="Альбом ${index+1}" aria-pressed="${index===active}"></button>`).join("");
+ document.querySelectorAll("[data-album],[data-dot]").forEach(button=>{
+  button.addEventListener("click",()=>{active=Number(button.dataset.album??button.dataset.dot);render()});
+ });
+}
+byId("prev").addEventListener("click",()=>{active=(active+albums.length-1)%albums.length;render()});
+byId("next").addEventListener("click",()=>{active=(active+1)%albums.length;render()});
+const translations={
+ ru:{home:"Главная",music:"Музыка",albums:"Альбомы",about:"Обо мне",news:"Новости",contact:"Контакты",eyebrow:"ВИРТУАЛЬНЫЙ АРТИСТ",tagline:"Музыка, в которой живут чувства.",current:"ТЕКУЩИЙ АЛЬБОМ",listen:"▶ Слушать альбом",allTracks:"♬ Все треки",albumCollection:"АЛЬБОМЫ ÉLEÓNÓRA",platformTitle:"Слушай на всех площадках",aboutKicker:"ОБ АРТИСТКЕ",aboutTitle:"Истории, рассказанные музыкой",aboutText:"ÉLEÓNÓRA — виртуальный артист. Виртуальный музыкальный образ, объединяющий технологии, голос и эмоции.",newsTitle:"Новый музыкальный путь",newsText:"Следите за новыми релизами и музыкальными историями ÉLEÓNÓRA.",contactTitle:"Сотрудничество",contactText:"Контактная информация и ссылки на официальные страницы появятся здесь."},
+ kz:{home:"Басты бет",music:"Музыка",albums:"Альбомдар",about:"Артист туралы",news:"Жаңалықтар",contact:"Байланыс",eyebrow:"ВИРТУАЛДЫ АРТИСТ",tagline:"Сезімге толы музыка.",current:"АҒЫМДАҒЫ АЛЬБОМ",listen:"▶ Альбомды тыңдау",allTracks:"♬ Барлық әндер",albumCollection:"ÉLEÓNÓRA АЛЬБОМДАРЫ",platformTitle:"Барлық платформаларда тыңдаңыз",aboutKicker:"АРТИСТ ТУРАЛЫ",aboutTitle:"Музыкамен айтылған оқиғалар",aboutText:"ÉLEÓNÓRA — виртуалды артист. Технологияны, дауысты және эмоцияны біріктіретін виртуалды музыкалық бейне.",newsTitle:"Жаңа музыкалық жол",newsText:"ÉLEÓNÓRA-ның жаңа релиздері мен музыкалық жаңалықтарын бақылаңыз.",contactTitle:"Ынтымақтастық",contactText:"Байланыс ақпараты мен ресми парақшалар сілтемелері осында жарияланады."},
+ en:{home:"Home",music:"Music",albums:"Albums",about:"About",news:"News",contact:"Contact",eyebrow:"VIRTUAL ARTIST",tagline:"Music where emotions live.",current:"CURRENT ALBUM",listen:"▶ Listen to album",allTracks:"♬ All tracks",albumCollection:"ÉLEÓNÓRA ALBUMS",platformTitle:"Listen on all platforms",aboutKicker:"ABOUT THE ARTIST",aboutTitle:"Stories told through music",aboutText:"ÉLEÓNÓRA is a virtual artist. A virtual musical identity bringing together technology, voice and emotion.",newsTitle:"A new musical journey",newsText:"Follow new releases and musical stories from ÉLEÓNÓRA.",contactTitle:"Partnerships",contactText:"Contact information and official page links will appear here."}
+};
+byId("lang").addEventListener("change",event=>{
+ const language=event.target.value;
+ const dictionary=translations[language]||translations.ru;
+ document.documentElement.lang=language;
+ document.querySelectorAll("[data-t]").forEach(element=>{
+  const translated=dictionary[element.dataset.t];
+  if(translated)element.textContent=translated;
+ });
+});
+render();
+</script>
+</body>
+</html>
