@@ -1,69 +1,537 @@
+
 'use strict';
-const SUPABASE_URL='https://gfibzjurpeiibruxpxtc.supabase.co';
-const SUPABASE_KEY='sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';
-const API=SUPABASE_URL+'/rest/v1/';
-const headers={apikey:SUPABASE_KEY};
-const $=id=>document.getElementById(id);
-const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fallbackTracks=[
-{title:'Ты не ценил мою любовь',audio_url:SUPABASE_URL+'/storage/v1/object/public/music/01_Ty_ne_cenil_moyu_lyubov.mp3'},
-{title:'Сердце моё',audio_url:SUPABASE_URL+'/storage/v1/object/public/music/02_Serdtse_moe.mp3'},
-{title:'Между нами стены',audio_url:SUPABASE_URL+'/storage/v1/object/public/music/03_Mezhdu_nami_steny.mp3'},
-{title:'Не зови меня вновь',audio_url:SUPABASE_URL+'/storage/v1/object/public/music/04_Ne_zovi_menya_vnov.mp3'},
-{title:'Соңғы рет',audio_url:SUPABASE_URL+'/storage/v1/object/public/music/05_Songy_ret.mp3'}];
-let tracks=[...fallbackTracks],albums=[],current=-1,lang='ru',activeAlbumLinks={};const audio=$('siteAudio');
-const words={ru:{choose:'Выберите композицию',play:'Слушать альбом',count:n=>`${n} КОМПОЗИЦИЙ`},kz:{choose:'Әнді таңдаңыз',play:'Альбомды тыңдау',count:n=>`${n} ӘН`},en:{choose:'Choose a track',play:'Listen to album',count:n=>`${n} TRACKS`}};
-function fmt(v){return Number.isFinite(v)?`${Math.floor(v/60)}:${String(Math.floor(v%60)).padStart(2,'0')}`:'0:00'}
-function renderTracks(){ $('trackList').innerHTML=tracks.map((t,i)=>`<li><span class="num">${String(i+1).padStart(2,'0')}</span><button class="track-play" type="button" data-track="${i}"><span class="track-name">${escapeHtml(t.title)}</span><span class="play-symbol">${i===current&&!audio.paused?'Ⅱ':'♫'}</span></button></li>`).join('');$('heroMeta').textContent=words[lang].count(tracks.length); }
-function renderAlbums(){const el=$('albumCards');if(!el)return;el.innerHTML=albums.map((a,i)=>`<button class="album-card ${i===0?'selected':''}" type="button" data-album="${i}"><div class="album-art" ${a.cover_url?`style="background-image:url('${escapeHtml(a.cover_url)}');background-size:cover;background-position:center"`:''}>${a.cover_url?'':escapeHtml(a.title)}</div><span>${escapeHtml(a.title)}</span></button>`).join('');}
-async function get(path){const r=await fetch(API+path,{headers});if(!r.ok)throw Error('Database '+r.status);return r.json()}
-async function loadAlbum(a){
- if(!a)return;
- $('heroAlbum').textContent=a.title||'ÉLEÓNÓRA';
- $('heroMeta').textContent=words[lang].count(0);
- if(a.cover_url)$('mainCover').src=a.cover_url;
- else $('mainCover').src='assets/eleonora-hero.jpeg';
- activeAlbumLinks=a.links||{};
- applyLinks(activeAlbumLinks);
- document.querySelectorAll('[data-album]').forEach((b,i)=>b.classList.toggle('selected',albums[i]?.id===a.id));
- const ts=await get('tracks?select=id,title,audio_url,sort_order,links&album_id=eq.'+encodeURIComponent(a.id)+'&published=eq.true&order=sort_order.asc');
- tracks=ts;
- current=-1; audio.pause(); audio.removeAttribute('src');
- renderTracks();
- if(!ts.length)$('nowPlaying').textContent='В этом альбоме пока нет опубликованных песен';
-}
-function applyLinks(obj){
- document.querySelectorAll('[data-platform]').forEach(el=>{
-  const url=obj[urlKey(el.dataset.platform)]||obj[el.dataset.platform];
-  if(url&&/^https?:\/\//i.test(url)){el.href=url;el.target='_blank';el.rel='noopener noreferrer';el.classList.remove('platform-disabled');el.removeAttribute('aria-disabled');el.removeAttribute('tabindex')}
-  else{el.removeAttribute('href');el.classList.add('platform-disabled');el.setAttribute('aria-disabled','true');el.setAttribute('tabindex','-1')}
- });
-}
-function urlKey(k){return k}
-async function load(){
- const status=$('dataStatus');
- if(status)status.textContent='Загружаю опубликованные материалы…';
- try{
-  albums=await get('albums?select=id,title,description,cover_url,sort_order,published,links&published=eq.true&order=sort_order.asc');
-  if(albums.length){
-   renderAlbums();
-   await loadAlbum(albums[0]);
-  }else{
-   tracks=[];current=-1;renderAlbums();renderTracks();applyLinks({});
-   $('heroAlbum').textContent='Новые релизы скоро';
-   $('heroMeta').textContent=words[lang].count(0);
-   $('mainCover').src='assets/eleonora-hero.jpeg';
+
+// ÉLEÓNÓRA — публичная часть сайта
+// Все опубликованные данные загружаются из Supabase.
+
+const SUPABASE_URL =
+  'https://gfibzjurpeiibruxpxtc.supabase.co';
+
+const SUPABASE_KEY =
+  'sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';
+
+const API = SUPABASE_URL + '/rest/v1/';
+
+const headers = {
+  apikey: SUPABASE_KEY,
+  'Cache-Control': 'no-cache',
+  Pragma: 'no-cache'
+};
+
+const $ = id => document.getElementById(id);
+
+const escapeHtml = value =>
+  String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]);
+
+let albums = [];
+let tracks = [];
+let current = -1;
+let lang = 'ru';
+
+let activeAlbumLinks = {};
+let activeTrackLinks = {};
+let selectedAlbumId = null;
+
+let refreshTimer = null;
+let loadSequence = 0;
+let albumLoadSequence = 0;
+
+const audio = $('siteAudio');
+
+const words = {
+  ru: {
+    choose: 'Выберите композицию',
+    play: 'Слушать альбом',
+    count: count => `${count} КОМПОЗИЦИЙ`
+  },
+
+  kz: {
+    choose: 'Әнді таңдаңыз',
+    play: 'Альбомды тыңдау',
+    count: count => `${count} ӘН`
+  },
+
+  en: {
+    choose: 'Choose a track',
+    play: 'Listen to album',
+    count: count => `${count} TRACKS`
   }
-  const news=await get('news?select=title,content,created_at&published=eq.true&order=created_at.desc');
-  $('newsList').innerHTML=news.length?news.map(n=>`<article class="news-card"><h3>${escapeHtml(n.title)}</h3><p>${escapeHtml(n.content)}</p></article>`).join(''):'<article class="news-card"><h3>Новости скоро появятся</h3><p>Следите за обновлениями ÉLEÓNÓRA.</p></article>';
-  if(status)status.textContent='Сайт обновлён: данные загружены из кабинета.';
- }catch(e){
-  console.error('Ошибка загрузки Supabase:',e);
-  if(status)status.textContent='Не удалось загрузить обновления из базы. Проверьте подключение и публикацию записей.';
-  tracks=[...fallbackTracks];renderTracks();applyLinks({});
- }
+};
+
+function fmt(value) {
+  return Number.isFinite(value)
+    ? `${Math.floor(value / 60)}:${String(
+        Math.floor(value % 60)
+      ).padStart(2, '0')}`
+    : '0:00';
 }
-async function play(i){if(!tracks.length)return;current=(i+tracks.length)%tracks.length;const t=tracks[current];$('nowPlaying').textContent=t.title;applyLinks(t.links&&Object.keys(t.links).length?t.links:activeAlbumLinks);audio.src=t.audio_url;try{await audio.play()}catch(e){$('nowPlaying').textContent='Не удалось воспроизвести файл. Проверьте ссылку на аудио.'}updatePlayer()}
-function updatePlayer(){ $('togglePlay').textContent=audio.paused?'▶':'Ⅱ';$('playerTime').textContent=fmt(audio.currentTime);$('playerDuration').textContent=fmt(audio.duration);if(Number.isFinite(audio.duration)&&audio.duration>0)$('seekBar').value=Math.round(audio.currentTime/audio.duration*1000);document.querySelectorAll('[data-track]').forEach(b=>{const on=Number(b.dataset.track)===current&&!audio.paused;b.classList.toggle('is-playing',on);b.querySelector('.play-symbol').textContent=on?'Ⅱ':'♫'});}
-$('trackList').addEventListener('click',e=>{const b=e.target.closest('[data-track]');if(b)play(Number(b.dataset.track))});$('albumCards').addEventListener('click',e=>{const b=e.target.closest('[data-album]');if(b)loadAlbum(albums[Number(b.dataset.album)])});$('listenAlbum').addEventListener('click',()=>play(0));$('togglePlay').addEventListener('click',()=>{if(current<0)play(0);else if(audio.paused)audio.play().catch(()=>{});else audio.pause();updatePlayer()});$('prevTrack').addEventListener('click',()=>play(current<=0?tracks.length-1:current-1));$('nextTrack').addEventListener('click',()=>play(current<0?0:(current+1)%tracks.length));audio.addEventListener('timeupdate',updatePlayer);audio.addEventListener('loadedmetadata',updatePlayer);audio.addEventListener('play',updatePlayer);audio.addEventListener('pause',updatePlayer);audio.addEventListener('ended',()=>play((current+1)%tracks.length));$('seekBar').addEventListener('input',e=>{if(audio.duration)audio.currentTime=Number(e.target.value)/1000*audio.duration});$('lang').addEventListener('change',e=>{lang=e.target.value;renderTracks()});
-renderTracks();load();
+
+// Отображение списка композиций
+function renderTracks() {
+  const list = $('trackList');
+
+  if (!list) return;
+
+  list.innerHTML = tracks.map((track, index) => `
+    <li>
+      <span class="num">
+        ${String(index + 1).padStart(2, '0')}
+      </span>
+
+      <button
+        class="track-play"
+        type="button"
+        data-track="${index}"
+      >
+        <span class="track-name">
+          ${escapeHtml(track.title)}
+        </span>
+
+        <span class="play-symbol">
+          ${
+            index === current && audio && !audio.paused
+              ? 'Ⅱ'
+              : '♫'
+          }
+        </span>
+      </button>
+    </li>
+  `).join('');
+
+  const meta = $('heroMeta');
+
+  if (meta) {
+    meta.textContent = words[lang].count(tracks.length);
+  }
+}
+
+// Отображение альбомов
+function renderAlbums() {
+  const container = $('albumCards');
+
+  if (!container) return;
+
+  container.innerHTML = albums.map(album => `
+    <button
+      class="album-card ${
+        String(album.id) === String(selectedAlbumId)
+          ? 'selected'
+          : ''
+      }"
+      type="button"
+      data-album="${escapeHtml(album.id)}"
+    >
+      <div
+        class="album-art"
+        ${
+          album.cover_url
+            ? `style="background-image:url('${escapeHtml(
+                album.cover_url
+              )}');background-size:cover;background-position:center"`
+            : ''
+        }
+      >
+        ${album.cover_url ? '' : escapeHtml(album.title)}
+      </div>
+
+      <span>${escapeHtml(album.title)}</span>
+    </button>
+  `).join('');
+}
+
+// Запрос к Supabase
+async function get(path) {
+  const response = await fetch(API + path, {
+    headers,
+    cache: 'no-store'
+  });
+
+  const body = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      'Supabase ' + response.status + ': ' + body
+    );
+  }
+
+  return body ? JSON.parse(body) : [];
+}
+
+// Ссылки на музыкальные площадки
+function applyLinks(links = {}) {
+  document.querySelectorAll('[data-platform]').forEach(element => {
+    const key = element.dataset.platform;
+    const url = links[key] || '';
+
+    if (url && /^https?:\/\//i.test(url)) {
+      element.href = url;
+      element.target = '_blank';
+      element.rel = 'noopener noreferrer';
+
+      element.classList.remove('platform-disabled');
+
+      element.removeAttribute('aria-disabled');
+      element.removeAttribute('tabindex');
+    } else {
+      element.removeAttribute('href');
+
+      element.classList.add('platform-disabled');
+
+      element.setAttribute('aria-disabled', 'true');
+      element.setAttribute('tabindex', '-1');
+    }
+  });
+}
+
+// Загрузка выбранного альбома
+async function loadAlbum(album, options = {}) {
+  if (!album) return;
+
+  const sequence = ++albumLoadSequence;
+
+  selectedAlbumId = album.id;
+
+  activeAlbumLinks = album.links || {};
+  activeTrackLinks = {};
+
+  $('heroAlbum').textContent =
+    album.title || 'ÉLEÓNÓRA';
+
+  $('heroMeta').textContent =
+    words[lang].count(0);
+
+  $('mainCover').src =
+    album.cover_url || 'assets/eleonora-hero.jpeg';
+
+  $('mainCover').alt =
+    album.title || 'ÉLEÓNÓRA';
+
+  applyLinks(activeAlbumLinks);
+
+  renderAlbums();
+
+  const songList = await get(
+    'tracks?select=id,title,audio_url,sort_order,links' +
+    '&album_id=eq.' +
+    encodeURIComponent(album.id) +
+    '&published=eq.true' +
+    '&order=sort_order.asc'
+  );
+
+  if (sequence !== albumLoadSequence) return;
+
+  tracks = Array.isArray(songList)
+    ? songList
+    : [];
+
+  current = -1;
+
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }
+
+  renderTracks();
+
+  if (!tracks.length) {
+    $('nowPlaying').textContent =
+      'В этом альбоме пока нет опубликованных песен';
+  } else if (!options.keepMessage) {
+    $('nowPlaying').textContent =
+      words[lang].choose;
+  }
+}
+
+// Основная загрузка сайта
+async function load(options = {}) {
+  const status = $('dataStatus');
+
+  if (status) {
+    status.textContent =
+      'Загружаю опубликованные материалы…';
+  }
+
+  const sequence = ++loadSequence;
+
+  try {
+    const freshAlbums = await get(
+      'albums?select=id,title,description,cover_url,sort_order,published,links' +
+      '&published=eq.true' +
+      '&order=sort_order.asc'
+    );
+
+    if (sequence !== loadSequence) return;
+
+    albums = Array.isArray(freshAlbums)
+      ? freshAlbums
+      : [];
+
+    if (albums.length) {
+      const preferred = albums.find(album =>
+        String(album.id) === String(selectedAlbumId)
+      );
+
+      const albumToShow = preferred || albums[0];
+
+      await loadAlbum(albumToShow, {
+        keepMessage: options.keepMessage
+      });
+
+    } else {
+      selectedAlbumId = null;
+
+      activeAlbumLinks = {};
+      activeTrackLinks = {};
+
+      tracks = [];
+      current = -1;
+
+      renderAlbums();
+      renderTracks();
+      applyLinks({});
+
+      $('heroAlbum').textContent =
+        'Новые релизы скоро';
+
+      $('mainCover').src =
+        'assets/eleonora-hero.jpeg';
+
+      $('nowPlaying').textContent =
+        'Новые композиции скоро появятся';
+    }
+
+    const news = await get(
+      'news?select=title,content,created_at' +
+      '&published=eq.true' +
+      '&order=created_at.desc'
+    );
+
+    if (sequence !== loadSequence) return;
+
+    $('newsList').innerHTML = news.length
+      ? news.map(item => `
+          <article class="news-card">
+            <h3>${escapeHtml(item.title)}</h3>
+            <p>${escapeHtml(item.content)}</p>
+          </article>
+        `).join('')
+      : `
+          <article class="news-card">
+            <h3>Новости скоро появятся</h3>
+            <p>Следите за обновлениями ÉLEÓNÓRA.</p>
+          </article>
+        `;
+
+    if (status) {
+      status.textContent =
+        'Сайт обновлён: данные загружены из кабинета.';
+    }
+
+  } catch (error) {
+    console.error('Ошибка загрузки Supabase:', error);
+
+    if (status) {
+      status.textContent =
+        'Не удалось загрузить данные из Supabase: ' +
+        error.message;
+    }
+  }
+}
+
+// Воспроизведение песни
+async function play(index) {
+  if (!tracks.length || !audio) return;
+
+  current = (index + tracks.length) % tracks.length;
+
+  const track = tracks[current];
+
+  activeTrackLinks = track.links || {};
+
+  $('nowPlaying').textContent = track.title;
+
+  applyLinks(
+    Object.keys(activeTrackLinks).length
+      ? activeTrackLinks
+      : activeAlbumLinks
+  );
+
+  audio.src = track.audio_url;
+
+  try {
+    await audio.play();
+  } catch (error) {
+    console.error('Ошибка воспроизведения:', error);
+
+    $('nowPlaying').textContent =
+      'Не удалось воспроизвести файл. Проверьте ссылку на аудио.';
+  }
+
+  updatePlayer();
+}
+
+// Обновление музыкального плеера
+function updatePlayer() {
+  if (!audio) return;
+
+  $('togglePlay').textContent =
+    audio.paused ? '▶' : 'Ⅱ';
+
+  $('playerTime').textContent =
+    fmt(audio.currentTime);
+
+  $('playerDuration').textContent =
+    fmt(audio.duration);
+
+  if (
+    Number.isFinite(audio.duration) &&
+    audio.duration > 0
+  ) {
+    $('seekBar').value = Math.round(
+      audio.currentTime / audio.duration * 1000
+    );
+  }
+
+  document.querySelectorAll('[data-track]').forEach(button => {
+    const playing =
+      Number(button.dataset.track) === current &&
+      !audio.paused;
+
+    button.classList.toggle('is-playing', playing);
+
+    const symbol =
+      button.querySelector('.play-symbol');
+
+    if (symbol) {
+      symbol.textContent = playing ? 'Ⅱ' : '♫';
+    }
+  });
+}
+
+// Нажатие на песню
+$('trackList').addEventListener('click', event => {
+  const button = event.target.closest('[data-track]');
+
+  if (button) {
+    play(Number(button.dataset.track));
+  }
+});
+
+// Нажатие на альбом
+$('albumCards').addEventListener('click', event => {
+  const button = event.target.closest('[data-album]');
+
+  if (!button) return;
+
+  const album = albums.find(item =>
+    String(item.id) === String(button.dataset.album)
+  );
+
+  if (album) {
+    loadAlbum(album).catch(error =>
+      console.error(error)
+    );
+  }
+});
+
+// Кнопка слушать альбом
+$('listenAlbum').addEventListener('click', () => {
+  play(0);
+});
+
+// Основная кнопка плеера
+$('togglePlay').addEventListener('click', () => {
+  if (!tracks.length) return;
+
+  if (current < 0) {
+    play(0);
+  } else if (audio.paused) {
+    audio.play().catch(error =>
+      console.error(error)
+    );
+  } else {
+    audio.pause();
+  }
+
+  updatePlayer();
+});
+
+// Предыдущая песня
+$('prevTrack').addEventListener('click', () => {
+  if (!tracks.length) return;
+
+  play(
+    current <= 0
+      ? tracks.length - 1
+      : current - 1
+  );
+});
+
+// Следующая песня
+$('nextTrack').addEventListener('click', () => {
+  if (!tracks.length) return;
+
+  play(
+    current < 0
+      ? 0
+      : (current + 1) % tracks.length
+  );
+});
+
+// События аудиоплеера
+audio.addEventListener('timeupdate', updatePlayer);
+audio.addEventListener('loadedmetadata', updatePlayer);
+audio.addEventListener('play', updatePlayer);
+audio.addEventListener('pause', updatePlayer);
+
+audio.addEventListener('ended', () => {
+  if (tracks.length) {
+    play((current + 1) % tracks.length);
+  }
+});
+
+// Перемотка
+$('seekBar').addEventListener('input', event => {
+  if (audio.duration) {
+    audio.currentTime =
+      Number(event.target.value) / 1000 * audio.duration;
+  }
+});
+
+// Переключение языка
+$('lang').addEventListener('change', event => {
+  lang = event.target.value in words
+    ? event.target.value
+    : 'ru';
+
+  renderTracks();
+});
+
+// Обновление при возвращении на страницу
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    load({ keepMessage: true });
+  }
+});
+
+window.addEventListener('focus', () => {
+  load({ keepMessage: true });
+});
+
+// Автоматическая проверка новых изменений каждые 30 секунд
+renderTracks();
+
+load();
+
+refreshTimer = window.setInterval(() => {
+  if (!document.hidden) {
+    load({ keepMessage: true });
+  }
+}, 30000);
