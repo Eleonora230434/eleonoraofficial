@@ -189,6 +189,20 @@ function applyLinks(links = {}) {
   });
 }
 
+// Обновление большой фотографии на первом экране
+function updateHeroImage(imageUrl) {
+  const hero = document.querySelector('.hero');
+
+  if (!hero) return;
+
+  const safeImage = imageUrl || 'assets/eleonora-hero.jpeg';
+
+  hero.style.setProperty(
+    '--hero-album-image',
+    `url("${safeImage.replace(/["\\]/g, '')}")`
+  );
+}
+
 // Загрузка выбранного альбома
 async function loadAlbum(album, options = {}) {
   if (!album) return;
@@ -206,11 +220,15 @@ async function loadAlbum(album, options = {}) {
   $('heroMeta').textContent =
     words[lang].count(0);
 
-  $('mainCover').src =
+  const heroImage =
     album.cover_url || 'assets/eleonora-hero.jpeg';
+
+  $('mainCover').src = heroImage;
 
   $('mainCover').alt =
     album.title || 'ÉLEÓNÓRA';
+
+  updateHeroImage(heroImage);
 
   applyLinks(activeAlbumLinks);
 
@@ -302,19 +320,19 @@ async function load(options = {}) {
 
       $('mainCover').src =
         'assets/eleonora-hero.jpeg';
-        
-        const hero = document.querySelector('.hero');
-const heroImage = album.cover_url || 'assets/eleonora-hero.jpeg';
 
-if (hero) {
-  hero.style.setProperty(
-    '--hero-album-image',
-    `url("${heroImage}")`
-  );
-}
+      $('mainCover').alt = 'ÉLEÓNÓRA';
+
+      updateHeroImage('assets/eleonora-hero.jpeg');
 
       $('nowPlaying').textContent =
         'Новые композиции скоро появятся';
+
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
     }
 
     const news = await get(
