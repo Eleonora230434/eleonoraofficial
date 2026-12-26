@@ -334,10 +334,10 @@ async function load(options = {}) {
   try {
     // Сначала новые альбомы, затем более старые.
     const freshAlbums = await get(
-      'albums?select=id,title,description,cover_url,sort_order,published,links,created_at' +
-      '&published=eq.true' +
-      '&order=sort_order.asc,created_at.desc'
-    );
+  'albums?select=id,title,description,cover_url,sort_order,published,links,created_at' +
+  '&published=eq.true' +
+  '&order=sort_order.asc,created_at.desc'
+);
 
     if (sequence !== loadSequence) return;
 
