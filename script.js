@@ -302,6 +302,16 @@ async function load(options = {}) {
 
       $('mainCover').src =
         'assets/eleonora-hero.jpeg';
+        
+        const hero = document.querySelector('.hero');
+const heroImage = album.cover_url || 'assets/eleonora-hero.jpeg';
+
+if (hero) {
+  hero.style.setProperty(
+    '--hero-album-image',
+    `url("${heroImage}")`
+  );
+}
 
       $('nowPlaying').textContent =
         'Новые композиции скоро появятся';
