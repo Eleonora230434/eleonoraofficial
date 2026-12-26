@@ -1,4 +1,4 @@
-use strict';
+'use strict';
 const URL_BASE='https://gfibzjurpeiibruxpxtc.supabase.co';const KEY='sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';const UID='15c97f03-86a7-4cbd-bf05-c2999e872336';const BUCKET='music';let token='',user=null,albums=[],selectedAlbum=null;const $=id=>document.getElementById(id);const platforms=[['yandex','Яндекс Музыка'],['spotify','Spotify'],['apple','Apple Music'],['vk','VK Музыка'],['youtube','YouTube Music'],['tiktok','TikTok']];
 function msg(s){$('status').textContent=s}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function authHeaders(extra={}){return {apikey:KEY,Authorization:'Bearer '+token,...extra}}
