@@ -5,7 +5,12 @@ const KEY = 'sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';
 const UID = '15c97f03-86a7-4cbd-bf05-c2999e872336';
 const BUCKET = 'music';
 
-let token = '', user = null, albums = [], selectedAlbum = null, tracks = [];
+let token = '';
+let user = null;
+let albums = [];
+let selectedAlbum = null;
+let tracks = [];
+
 const $ = id => document.getElementById(id);
 
 function status(message, error = false) {
@@ -68,6 +73,39 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   "'": '&#39;'
 }[c]));
 
+/* ИСПРАВЛЕННОЕ ОТОБРАЖЕНИЕ ПАНЕЛИ */
+
+function showPanel(on) {
+  const login = $('login');
+  const panel = $('panel');
+
+  if (login) {
+    if (on) {
+      login.hidden = true;
+      login.style.display = 'none';
+    } else {
+      login.hidden = false;
+      login.style.removeProperty('display');
+    }
+  }
+
+  if (panel) {
+    if (on) {
+      panel.hidden = false;
+      panel.style.removeProperty('display');
+    } else {
+      panel.hidden = true;
+      panel.style.display = 'none';
+    }
+  }
+
+  if ($('who')) {
+    $('who').textContent = user?.email || '';
+  }
+}
+
+/* ССЫЛКИ НА ПЛОЩАДКИ */
+
 function linksRead(id) {
   const el = $(id);
   if (!el) return {};
@@ -110,11 +148,7 @@ function linksWrite(id, value) {
   });
 }
 
-function showPanel(on) {
-  if ($('login')) $('login').hidden = on;
-  if ($('panel')) $('panel').hidden = !on;
-  if ($('who')) $('who').textContent = user?.email || '';
-}
+/* ВХОД */
 
 async function login() {
   const email = $('email')?.value.trim();
@@ -153,6 +187,8 @@ async function login() {
 
   showPanel(true);
 
+  status('Вход выполнен. Загружаю данные…');
+
   await refreshAll();
 
   status('Вы вошли. Данные загружены.');
@@ -177,6 +213,8 @@ async function logout() {
   showPanel(false);
   status('Вы вышли из кабинета.');
 }
+
+/* ЗАГРУЗКА ДАННЫХ */
 
 async function refreshAll() {
   const [a, n] = await Promise.all([
@@ -205,6 +243,8 @@ async function refreshAll() {
     renderTracks([]);
   }
 }
+
+/* АЛЬБОМЫ */
 
 function renderAlbums() {
   const root = $('albumList');
@@ -243,11 +283,14 @@ async function selectAlbum(id) {
 
   if (!selectedAlbum) return;
 
-  $('albumId').value = selectedAlbum.id || '';
-  $('albumTitle').value = selectedAlbum.title || '';
-  $('albumDesc').value = selectedAlbum.description || '';
-  $('albumOrder').value = selectedAlbum.sort_order ?? 0;
-  $('albumPublished').checked = !!selectedAlbum.published;
+  if ($('albumId')) $('albumId').value = selectedAlbum.id || '';
+  if ($('albumTitle')) $('albumTitle').value = selectedAlbum.title || '';
+  if ($('albumDesc')) $('albumDesc').value = selectedAlbum.description || '';
+  if ($('albumOrder')) $('albumOrder').value = selectedAlbum.sort_order ?? 0;
+
+  if ($('albumPublished')) {
+    $('albumPublished').checked = !!selectedAlbum.published;
+  }
 
   linksWrite('albumLinks', selectedAlbum.links || {});
 
@@ -270,6 +313,8 @@ function clearAlbum() {
   linksWrite('albumLinks', {});
   renderTracks([]);
 }
+
+/* ЗАГРУЗКА ФАЙЛОВ */
 
 function cleanFileName(name) {
   const ext = (name.split('.').pop() || 'bin')
@@ -322,6 +367,8 @@ async function upload(file) {
   return `${URL_BASE}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(name)}`;
 }
 
+/* СОХРАНЕНИЕ АЛЬБОМА */
+
 async function saveAlbum() {
   if (!token) {
     throw new Error('Сначала войдите в кабинет.');
@@ -373,6 +420,8 @@ async function saveAlbum() {
 
   status('Альбом сохранён.');
 }
+
+/* ТРЕКИ */
 
 async function refreshTracks() {
   if (!selectedAlbum?.id) {
@@ -431,10 +480,10 @@ function editTrack(id) {
 
   if (!t) return;
 
-  $('trackId').value = t.id;
-  $('trackTitle').value = t.title || '';
-  $('trackPublished').checked = !!t.published;
-  $('audioFile').value = '';
+  if ($('trackId')) $('trackId').value = t.id;
+  if ($('trackTitle')) $('trackTitle').value = t.title || '';
+  if ($('trackPublished')) $('trackPublished').checked = !!t.published;
+  if ($('audioFile')) $('audioFile').value = '';
 
   linksWrite('trackLinks', t.links || {});
 
@@ -515,6 +564,8 @@ async function saveTrack() {
   status('Трек сохранён.');
 }
 
+/* УДАЛЕНИЕ ТРЕКА */
+
 async function deleteTrack(id) {
   if (!confirm('Удалить этот трек?')) return;
 
@@ -530,6 +581,8 @@ async function deleteTrack(id) {
 
   status('Трек удалён.');
 }
+
+/* НОВОСТИ */
 
 async function saveNews() {
   if (!token) {
@@ -555,9 +608,9 @@ async function saveNews() {
     })
   });
 
-  $('newsTitle').value = '';
-  $('newsContent').value = '';
-  $('newsPublished').checked = true;
+  if ($('newsTitle')) $('newsTitle').value = '';
+  if ($('newsContent')) $('newsContent').value = '';
+  if ($('newsPublished')) $('newsPublished').checked = true;
 
   const n = await request(
     '/rest/v1/news?select=*&order=created_at.desc'
@@ -586,6 +639,8 @@ function renderNews(items) {
     root.appendChild(row);
   });
 }
+
+/* ОБРАБОТЧИКИ КНОПОК */
 
 function action(fn) {
   return async () => {
