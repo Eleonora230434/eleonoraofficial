@@ -4,11 +4,8 @@
 // ÉLEÓNÓRA — публичная часть сайта
 // Все опубликованные данные загружаются из Supabase.
 
-const SUPABASE_URL =
-  'https://gfibzjurpeiibruxpxtc.supabase.co';
-
-const SUPABASE_KEY =
-  'sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';
+const SUPABASE_URL = 'https://gfibzjurpeiibruxpxtc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Rgb1a9RORIc5r2odqj751w_4N1v9iND';
 
 const API = SUPABASE_URL + '/rest/v1/';
 
@@ -50,13 +47,11 @@ const words = {
     play: 'Слушать альбом',
     count: count => `${count} КОМПОЗИЦИЙ`
   },
-
   kz: {
     choose: 'Әнді таңдаңыз',
     play: 'Альбомды тыңдау',
     count: count => `${count} ӘН`
   },
-
   en: {
     choose: 'Choose a track',
     play: 'Listen to album',
@@ -72,10 +67,14 @@ function fmt(value) {
     : '0:00';
 }
 
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
 // Отображение списка композиций
 function renderTracks() {
   const list = $('trackList');
-
   if (!list) return;
 
   list.innerHTML = tracks.map((track, index) => `
@@ -104,17 +103,12 @@ function renderTracks() {
     </li>
   `).join('');
 
-  const meta = $('heroMeta');
-
-  if (meta) {
-    meta.textContent = words[lang].count(tracks.length);
-  }
+  setText('heroMeta', words[lang].count(tracks.length));
 }
 
-// Отображение альбомов
+// Отображение всех опубликованных альбомов
 function renderAlbums() {
   const container = $('albumCards');
-
   if (!container) return;
 
   container.innerHTML = albums.map(album => `
@@ -175,14 +169,12 @@ function applyLinks(links = {}) {
       element.rel = 'noopener noreferrer';
 
       element.classList.remove('platform-disabled');
-
       element.removeAttribute('aria-disabled');
       element.removeAttribute('tabindex');
     } else {
       element.removeAttribute('href');
 
       element.classList.add('platform-disabled');
-
       element.setAttribute('aria-disabled', 'true');
       element.setAttribute('tabindex', '-1');
     }
@@ -192,7 +184,6 @@ function applyLinks(links = {}) {
 // Обновление большой фотографии на первом экране
 function updateHeroImage(imageUrl) {
   const hero = document.querySelector('.hero');
-
   if (!hero) return;
 
   const safeImage = imageUrl || 'assets/eleonora-hero.jpeg';
@@ -203,36 +194,58 @@ function updateHeroImage(imageUrl) {
   );
 }
 
-// Загрузка выбранного альбома
+// Обновление информации об альбоме
+function updateAlbumView(album) {
+  setText('heroAlbum', album.title || 'ÉLEÓNÓRA');
+
+  const heroImage =
+    album.cover_url || 'assets/eleonora-hero.jpeg';
+
+  const cover = $('mainCover');
+
+  if (cover) {
+    cover.src = heroImage;
+    cover.alt = album.title || 'ÉLEÓNÓRA';
+  }
+
+  updateHeroImage(heroImage);
+
+  activeAlbumLinks = album.links || {};
+  applyLinks(activeAlbumLinks);
+
+  renderAlbums();
+}
+
+// Загрузка песен выбранного альбома
 async function loadAlbum(album, options = {}) {
   if (!album) return;
 
   const sequence = ++albumLoadSequence;
 
+  const sameAlbum =
+    String(selectedAlbumId) === String(album.id);
+
+  // Запоминаем состояние плеера, если обновляется тот же альбом.
+  const oldTrackId =
+    sameAlbum && current >= 0
+      ? tracks[current]?.id
+      : null;
+
+  const oldTime =
+    sameAlbum && audio
+      ? audio.currentTime
+      : 0;
+
+  const wasPlaying =
+    sameAlbum && audio
+      ? !audio.paused
+      : false;
+
   selectedAlbumId = album.id;
 
-  activeAlbumLinks = album.links || {};
-  activeTrackLinks = {};
+  updateAlbumView(album);
 
-  $('heroAlbum').textContent =
-    album.title || 'ÉLEÓNÓRA';
-
-  $('heroMeta').textContent =
-    words[lang].count(0);
-
-  const heroImage =
-    album.cover_url || 'assets/eleonora-hero.jpeg';
-
-  $('mainCover').src = heroImage;
-
-  $('mainCover').alt =
-    album.title || 'ÉLEÓNÓRA';
-
-  updateHeroImage(heroImage);
-
-  applyLinks(activeAlbumLinks);
-
-  renderAlbums();
+  setText('heroMeta', words[lang].count(0));
 
   const songList = await get(
     'tracks?select=id,title,audio_url,sort_order,links' +
@@ -244,10 +257,48 @@ async function loadAlbum(album, options = {}) {
 
   if (sequence !== albumLoadSequence) return;
 
-  tracks = Array.isArray(songList)
-    ? songList
-    : [];
+  tracks = Array.isArray(songList) ? songList : [];
 
+  // Если это тот же альбом, не прерываем воспроизведение.
+  const restoredIndex = oldTrackId
+    ? tracks.findIndex(track =>
+        String(track.id) === String(oldTrackId)
+      )
+    : -1;
+
+  if (sameAlbum && restoredIndex >= 0 && audio) {
+    current = restoredIndex;
+
+    const sameAudio =
+      audio.src &&
+      audio.src === new URL(
+        tracks[current].audio_url,
+        window.location.href
+      ).href;
+
+    if (sameAudio) {
+      if (Number.isFinite(audio.duration) && oldTime > 0) {
+        try {
+          audio.currentTime = Math.min(
+            oldTime,
+            audio.duration || oldTime
+          );
+        } catch {}
+      }
+
+      if (wasPlaying && audio.paused) {
+        audio.play().catch(error =>
+          console.error('Ошибка продолжения воспроизведения:', error)
+        );
+      }
+
+      renderTracks();
+      updatePlayer();
+      return;
+    }
+  }
+
+  // Новый альбом или удалённая текущая песня.
   current = -1;
 
   if (audio) {
@@ -259,12 +310,15 @@ async function loadAlbum(album, options = {}) {
   renderTracks();
 
   if (!tracks.length) {
-    $('nowPlaying').textContent =
-      'В этом альбоме пока нет опубликованных песен';
+    setText(
+      'nowPlaying',
+      'В этом альбоме пока нет опубликованных песен'
+    );
   } else if (!options.keepMessage) {
-    $('nowPlaying').textContent =
-      words[lang].choose;
+    setText('nowPlaying', words[lang].choose);
   }
+
+  updatePlayer();
 }
 
 // Основная загрузка сайта
@@ -272,17 +326,17 @@ async function load(options = {}) {
   const status = $('dataStatus');
 
   if (status) {
-    status.textContent =
-      'Загружаю опубликованные материалы…';
+    status.textContent = 'Загружаю опубликованные материалы…';
   }
 
   const sequence = ++loadSequence;
 
   try {
+    // Сначала новые альбомы, затем более старые.
     const freshAlbums = await get(
-      'albums?select=id,title,description,cover_url,sort_order,published,links' +
+      'albums?select=id,title,description,cover_url,sort_order,published,links,created_at' +
       '&published=eq.true' +
-      '&order=sort_order.asc'
+      '&order=created_at.desc,sort_order.asc'
     );
 
     if (sequence !== loadSequence) return;
@@ -291,11 +345,15 @@ async function load(options = {}) {
       ? freshAlbums
       : [];
 
+    renderAlbums();
+
     if (albums.length) {
       const preferred = albums.find(album =>
         String(album.id) === String(selectedAlbumId)
       );
 
+      // Если посетитель уже выбрал альбом, не переключаем его
+      // автоматически при фоновом обновлении.
       const albumToShow = preferred || albums[0];
 
       await loadAlbum(albumToShow, {
@@ -304,7 +362,6 @@ async function load(options = {}) {
 
     } else {
       selectedAlbumId = null;
-
       activeAlbumLinks = {};
       activeTrackLinks = {};
 
@@ -315,18 +372,22 @@ async function load(options = {}) {
       renderTracks();
       applyLinks({});
 
-      $('heroAlbum').textContent =
-        'Новые релизы скоро';
+      setText('heroAlbum', 'Новые релизы скоро');
+      setText('heroMeta', words[lang].count(0));
 
-      $('mainCover').src =
-        'assets/eleonora-hero.jpeg';
+      const cover = $('mainCover');
 
-      $('mainCover').alt = 'ÉLEÓNÓRA';
+      if (cover) {
+        cover.src = 'assets/eleonora-hero.jpeg';
+        cover.alt = 'ÉLEÓNÓRA';
+      }
 
       updateHeroImage('assets/eleonora-hero.jpeg');
 
-      $('nowPlaying').textContent =
-        'Новые композиции скоро появятся';
+      setText(
+        'nowPlaying',
+        'Новые композиции скоро появятся'
+      );
 
       if (audio) {
         audio.pause();
@@ -334,6 +395,8 @@ async function load(options = {}) {
         audio.load();
       }
     }
+
+    if (sequence !== loadSequence) return;
 
     const news = await get(
       'news?select=title,content,created_at' +
@@ -343,19 +406,23 @@ async function load(options = {}) {
 
     if (sequence !== loadSequence) return;
 
-    $('newsList').innerHTML = news.length
-      ? news.map(item => `
-          <article class="news-card">
-            <h3>${escapeHtml(item.title)}</h3>
-            <p>${escapeHtml(item.content)}</p>
-          </article>
-        `).join('')
-      : `
-          <article class="news-card">
-            <h3>Новости скоро появятся</h3>
-            <p>Следите за обновлениями ÉLEÓNÓRA.</p>
-          </article>
-        `;
+    const newsList = $('newsList');
+
+    if (newsList) {
+      newsList.innerHTML = news.length
+        ? news.map(item => `
+            <article class="news-card">
+              <h3>${escapeHtml(item.title)}</h3>
+              <p>${escapeHtml(item.content)}</p>
+            </article>
+          `).join('')
+        : `
+            <article class="news-card">
+              <h3>Новости скоро появятся</h3>
+              <p>Следите за обновлениями ÉLEÓNÓRA.</p>
+            </article>
+          `;
+    }
 
     if (status) {
       status.textContent =
@@ -383,7 +450,7 @@ async function play(index) {
 
   activeTrackLinks = track.links || {};
 
-  $('nowPlaying').textContent = track.title;
+  setText('nowPlaying', track.title);
 
   applyLinks(
     Object.keys(activeTrackLinks).length
@@ -398,8 +465,10 @@ async function play(index) {
   } catch (error) {
     console.error('Ошибка воспроизведения:', error);
 
-    $('nowPlaying').textContent =
-      'Не удалось воспроизвести файл. Проверьте ссылку на аудио.';
+    setText(
+      'nowPlaying',
+      'Не удалось воспроизвести файл. Проверьте ссылку на аудио.'
+    );
   }
 
   updatePlayer();
@@ -409,20 +478,23 @@ async function play(index) {
 function updatePlayer() {
   if (!audio) return;
 
-  $('togglePlay').textContent =
-    audio.paused ? '▶' : 'Ⅱ';
+  const toggle = $('togglePlay');
 
-  $('playerTime').textContent =
-    fmt(audio.currentTime);
+  if (toggle) {
+    toggle.textContent = audio.paused ? '▶' : 'Ⅱ';
+  }
 
-  $('playerDuration').textContent =
-    fmt(audio.duration);
+  setText('playerTime', fmt(audio.currentTime));
+  setText('playerDuration', fmt(audio.duration));
+
+  const seekBar = $('seekBar');
 
   if (
+    seekBar &&
     Number.isFinite(audio.duration) &&
     audio.duration > 0
   ) {
-    $('seekBar').value = Math.round(
+    seekBar.value = Math.round(
       audio.currentTime / audio.duration * 1000
     );
   }
@@ -434,8 +506,7 @@ function updatePlayer() {
 
     button.classList.toggle('is-playing', playing);
 
-    const symbol =
-      button.querySelector('.play-symbol');
+    const symbol = button.querySelector('.play-symbol');
 
     if (symbol) {
       symbol.textContent = playing ? 'Ⅱ' : '♫';
@@ -444,7 +515,7 @@ function updatePlayer() {
 }
 
 // Нажатие на песню
-$('trackList').addEventListener('click', event => {
+$('trackList')?.addEventListener('click', event => {
   const button = event.target.closest('[data-track]');
 
   if (button) {
@@ -453,7 +524,7 @@ $('trackList').addEventListener('click', event => {
 });
 
 // Нажатие на альбом
-$('albumCards').addEventListener('click', event => {
+$('albumCards')?.addEventListener('click', event => {
   const button = event.target.closest('[data-album]');
 
   if (!button) return;
@@ -464,19 +535,19 @@ $('albumCards').addEventListener('click', event => {
 
   if (album) {
     loadAlbum(album).catch(error =>
-      console.error(error)
+      console.error('Ошибка переключения альбома:', error)
     );
   }
 });
 
 // Кнопка слушать альбом
-$('listenAlbum').addEventListener('click', () => {
+$('listenAlbum')?.addEventListener('click', () => {
   play(0);
 });
 
 // Основная кнопка плеера
-$('togglePlay').addEventListener('click', () => {
-  if (!tracks.length) return;
+$('togglePlay')?.addEventListener('click', () => {
+  if (!tracks.length || !audio) return;
 
   if (current < 0) {
     play(0);
@@ -492,7 +563,7 @@ $('togglePlay').addEventListener('click', () => {
 });
 
 // Предыдущая песня
-$('prevTrack').addEventListener('click', () => {
+$('prevTrack')?.addEventListener('click', () => {
   if (!tracks.length) return;
 
   play(
@@ -503,7 +574,7 @@ $('prevTrack').addEventListener('click', () => {
 });
 
 // Следующая песня
-$('nextTrack').addEventListener('click', () => {
+$('nextTrack')?.addEventListener('click', () => {
   if (!tracks.length) return;
 
   play(
@@ -514,27 +585,29 @@ $('nextTrack').addEventListener('click', () => {
 });
 
 // События аудиоплеера
-audio.addEventListener('timeupdate', updatePlayer);
-audio.addEventListener('loadedmetadata', updatePlayer);
-audio.addEventListener('play', updatePlayer);
-audio.addEventListener('pause', updatePlayer);
+if (audio) {
+  audio.addEventListener('timeupdate', updatePlayer);
+  audio.addEventListener('loadedmetadata', updatePlayer);
+  audio.addEventListener('play', updatePlayer);
+  audio.addEventListener('pause', updatePlayer);
 
-audio.addEventListener('ended', () => {
-  if (tracks.length) {
-    play((current + 1) % tracks.length);
-  }
-});
+  audio.addEventListener('ended', () => {
+    if (tracks.length) {
+      play((current + 1) % tracks.length);
+    }
+  });
+}
 
 // Перемотка
-$('seekBar').addEventListener('input', event => {
-  if (audio.duration) {
+$('seekBar')?.addEventListener('input', event => {
+  if (audio && audio.duration) {
     audio.currentTime =
       Number(event.target.value) / 1000 * audio.duration;
   }
 });
 
 // Переключение языка
-$('lang').addEventListener('change', event => {
+$('lang')?.addEventListener('change', event => {
   lang = event.target.value in words
     ? event.target.value
     : 'ru';
@@ -553,11 +626,11 @@ window.addEventListener('focus', () => {
   load({ keepMessage: true });
 });
 
-// Автоматическая проверка новых изменений каждые 30 секунд
+// Первоначальная загрузка
 renderTracks();
-
 load();
 
+// Автоматическая проверка новых изменений каждые 30 секунд
 refreshTimer = window.setInterval(() => {
   if (!document.hidden) {
     load({ keepMessage: true });
