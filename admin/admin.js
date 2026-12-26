@@ -238,6 +238,7 @@ function clearAlbum() {
   msg('Создание нового альбома. Старые альбомы останутся в коллекции.');
 }
 
+
 async function refreshAll(options = {}) {
   const keepSelected = options.keepSelected !== false;
 
@@ -246,21 +247,30 @@ async function refreshAll(options = {}) {
     : '';
 
   albums = await request(
-    '/rest/v1/albums?select=*&order=created_at.desc,sort_order.asc'
+    '/rest/v1/albums?select=*&order=sort_order.asc,created_at.desc'
   );
 
   if (!Array.isArray(albums)) albums = [];
 
   $('albumList').innerHTML = albums.length
-    ? albums.map(album => `
+    ? albums.map((album, index) => `
       <div class="item">
         <strong>${esc(album.title)}</strong>
+        · ${index === 0 ? 'главный альбом' : 'в коллекции'}
         · ${album.published ? 'опубликован' : 'черновик'}
+
         <button
           type="button"
           class="secondary"
           data-edit-album="${esc(album.id)}"
         >Изменить</button>
+
+        ${index !== 0 ? `
+          <button
+            type="button"
+            data-main-album="${esc(album.id)}"
+          >Сделать главным</button>
+        ` : ''}
       </div>
     `).join('')
     : '<p class="muted">Альбомов пока нет.</p>';
@@ -271,6 +281,16 @@ async function refreshAll(options = {}) {
         selectAlbum(button.dataset.editAlbum).catch(error => {
           msg('Ошибка открытия альбома: ' + error.message);
         });
+      });
+    });
+
+  $('albumList').querySelectorAll('[data-main-album]')
+    .forEach(button => {
+      button.addEventListener('click', () => {
+        runAction(
+          () => setMainAlbum(button.dataset.mainAlbum),
+          'Ошибка переключения альбома'
+        );
       });
     });
 
@@ -308,6 +328,39 @@ async function refreshAll(options = {}) {
   } else {
     clearAlbum();
   }
+}
+
+async function setMainAlbum(id) {
+  const chosen = albums.find(a => String(a.id) === String(id));
+
+  if (!chosen) {
+    throw new Error('Альбом не найден.');
+  }
+
+  const ordered = [
+    chosen,
+    ...albums.filter(a => String(a.id) !== String(id))
+  ];
+
+  for (let i = 0; i < ordered.length; i++) {
+    await request(
+      '/rest/v1/albums?id=eq.' + encodeURIComponent(ordered[i].id),
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          sort_order: i
+        })
+      }
+    );
+  }
+
+  await refreshAll({ keepSelected: false });
+
+  msg('Главный альбом изменён: ' + chosen.title);
 }
 
 async function selectAlbum(id) {
