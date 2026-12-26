@@ -336,7 +336,7 @@ async function load(options = {}) {
     const freshAlbums = await get(
       'albums?select=id,title,description,cover_url,sort_order,published,links,created_at' +
       '&published=eq.true' +
-      '&order=created_at.desc,sort_order.asc'
+      '&order=sort_order.asc,created_at.desc'
     );
 
     if (sequence !== loadSequence) return;
