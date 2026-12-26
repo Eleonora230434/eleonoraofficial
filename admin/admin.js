@@ -238,7 +238,6 @@ function clearAlbum() {
   msg('Создание нового альбома. Старые альбомы останутся в коллекции.');
 }
 
-
 async function refreshAll(options = {}) {
   const keepSelected = options.keepSelected !== false;
 
@@ -270,6 +269,12 @@ async function refreshAll(options = {}) {
             type="button"
             data-main-album="${esc(album.id)}"
           >Сделать главным</button>
+
+          <button
+            type="button"
+            class="danger"
+            data-del-album="${esc(album.id)}"
+          >Удалить</button>
         ` : ''}
       </div>
     `).join('')
@@ -290,6 +295,16 @@ async function refreshAll(options = {}) {
         runAction(
           () => setMainAlbum(button.dataset.mainAlbum),
           'Ошибка переключения альбома'
+        );
+      });
+    });
+
+  $('albumList').querySelectorAll('[data-del-album]')
+    .forEach(button => {
+      button.addEventListener('click', () => {
+        runAction(
+          () => deleteAlbum(button.dataset.delAlbum),
+          'Ошибка удаления альбома'
         );
       });
     });
@@ -361,6 +376,48 @@ async function setMainAlbum(id) {
   await refreshAll({ keepSelected: false });
 
   msg('Главный альбом изменён: ' + chosen.title);
+}
+
+async function deleteAlbum(id) {
+  const album = albums.find(item => String(item.id) === String(id));
+
+  if (!album) {
+    throw new Error('Альбом не найден.');
+  }
+
+  const mainAlbum = albums[0];
+
+  if (mainAlbum && String(mainAlbum.id) === String(id)) {
+    throw new Error('Нельзя удалить главный альбом.');
+  }
+
+  const confirmed = confirm(
+    'Удалить альбом «' + album.title + '»?\n\n' +
+    'Записи всех песен этого альбома также будут удалены.\n' +
+    'Главный альбом «' + (mainAlbum?.title || '') + '» останется без изменений.\n\n' +
+    'Продолжить?'
+  );
+
+  if (!confirmed) return;
+
+  await request(
+    '/rest/v1/albums?id=eq.' + encodeURIComponent(id),
+    {
+      method: 'DELETE',
+      headers: {
+        Prefer: 'return=minimal'
+      }
+    }
+  );
+
+  if (selectedAlbum && String(selectedAlbum.id) === String(id)) {
+    selectedAlbum = null;
+    creatingAlbum = false;
+  }
+
+  await refreshAll({ keepSelected: false });
+
+  msg('Тестовый альбом «' + album.title + '» удалён из каталога.');
 }
 
 async function selectAlbum(id) {
