@@ -12,6 +12,7 @@ let user = null;
 let albums = [];
 let selectedAlbum = null;
 let busy = false;
+let creatingAlbum = false;
 
 const $ = id => document.getElementById(id);
 
@@ -69,11 +70,9 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const detail = typeof data === 'string'
-      ? data
-      : JSON.stringify(data);
-
-    throw new Error(detail || ('HTTP ' + response.status));
+    throw new Error(
+      typeof data === 'string' ? data : JSON.stringify(data)
+    );
   }
 
   return data;
@@ -134,15 +133,13 @@ async function login() {
 
   $('login').hidden = true;
   $('login').classList.add('hidden');
-
   $('panel').hidden = false;
   $('panel').classList.remove('hidden');
-
   $('who').textContent = user.email || '';
 
   msg('Вход выполнен. Загружаю данные…');
 
-  await refreshAll();
+  await refreshAll({ keepSelected: false });
 
   msg('Готово. Все изменения сохраняются в Supabase.');
 }
@@ -206,10 +203,7 @@ function readLinks(containerId) {
 
   container.querySelectorAll('[data-link]').forEach(input => {
     const value = input.value.trim();
-
-    if (value) {
-      result[input.dataset.link] = value;
-    }
+    if (value) result[input.dataset.link] = value;
   });
 
   return result;
@@ -220,29 +214,28 @@ function clearTrackForm() {
   $('trackTitle').value = '';
   $('audioFile').value = '';
   $('trackPublished').checked = true;
-
   linkFields('trackLinks');
 }
 
 function clearAlbum() {
   selectedAlbum = null;
+  creatingAlbum = true;
 
   $('albumId').value = '';
   $('albumTitle').value = '';
   $('albumDesc').value = '';
   $('albumOrder').value = String(albums.length + 1);
-
   $('albumPublished').checked = true;
   $('coverFile').value = '';
 
   linkFields('albumLinks');
 
   $('trackList').innerHTML =
-    '<p class="muted">Сначала сохраните альбом, затем добавляйте песни.</p>';
+    '<p class="muted">Сначала сохраните новый альбом, затем добавляйте песни.</p>';
 
   clearTrackForm();
 
-  msg('Форма нового альбома.');
+  msg('Создание нового альбома. Старые альбомы останутся в коллекции.');
 }
 
 async function refreshAll(options = {}) {
@@ -253,7 +246,7 @@ async function refreshAll(options = {}) {
     : '';
 
   albums = await request(
-    '/rest/v1/albums?select=*&order=sort_order.asc'
+    '/rest/v1/albums?select=*&order=created_at.desc,sort_order.asc'
   );
 
   if (!Array.isArray(albums)) albums = [];
@@ -263,7 +256,6 @@ async function refreshAll(options = {}) {
       <div class="item">
         <strong>${esc(album.title)}</strong>
         · ${album.published ? 'опубликован' : 'черновик'}
-
         <button
           type="button"
           class="secondary"
@@ -273,14 +265,12 @@ async function refreshAll(options = {}) {
     `).join('')
     : '<p class="muted">Альбомов пока нет.</p>';
 
-  $('albumList')
-    .querySelectorAll('[data-edit-album]')
+  $('albumList').querySelectorAll('[data-edit-album]')
     .forEach(button => {
       button.addEventListener('click', () => {
-        selectAlbum(button.dataset.editAlbum)
-          .catch(error => {
-            msg('Ошибка открытия альбома: ' + error.message);
-          });
+        selectAlbum(button.dataset.editAlbum).catch(error => {
+          msg('Ошибка открытия альбома: ' + error.message);
+        });
       });
     });
 
@@ -293,7 +283,6 @@ async function refreshAll(options = {}) {
       <div class="item">
         ${esc(item.title)}
         · ${item.published ? 'опубликована' : 'черновик'}
-
         <button
           type="button"
           class="danger"
@@ -303,24 +292,16 @@ async function refreshAll(options = {}) {
     `).join('')
     : '<p class="muted">Новостей пока нет.</p>';
 
-  $('newsList')
-    .querySelectorAll('[data-del-news]')
+  $('newsList').querySelectorAll('[data-del-news]')
     .forEach(button => {
       button.addEventListener('click', () => {
-        deleteNews(button.dataset.delNews)
-          .catch(error => {
-            msg('Ошибка удаления новости: ' + error.message);
-          });
+        deleteNews(button.dataset.delNews).catch(error => {
+          msg('Ошибка удаления новости: ' + error.message);
+        });
       });
     });
 
-  const selectedStillExists =
-    previousId &&
-    albums.some(album =>
-      String(album.id) === String(previousId)
-    );
-
-  if (selectedStillExists) {
+  if (previousId && albums.some(a => String(a.id) === String(previousId))) {
     await selectAlbum(previousId);
   } else if (albums.length) {
     await selectAlbum(albums[0].id);
@@ -330,28 +311,23 @@ async function refreshAll(options = {}) {
 }
 
 async function selectAlbum(id) {
-  const album = albums.find(item =>
-    String(item.id) === String(id)
-  );
+  const album = albums.find(item => String(item.id) === String(id));
 
   if (!album) {
-    throw new Error(
-      'Альбом не найден в списке. Обновите страницу.'
-    );
+    throw new Error('Альбом не найден. Обновите страницу.');
   }
 
+  creatingAlbum = false;
   selectedAlbum = album;
 
   $('albumId').value = album.id;
   $('albumTitle').value = album.title || '';
   $('albumDesc').value = album.description || '';
   $('albumOrder').value = album.sort_order ?? 1;
-
   $('albumPublished').checked = !!album.published;
   $('coverFile').value = '';
 
   linkFields('albumLinks', album.links || {});
-
   clearTrackForm();
 
   await refreshTracks();
@@ -366,24 +342,28 @@ async function refreshTracks() {
     return;
   }
 
+  const albumId = selectedAlbum.id;
+
   const list = await request(
     '/rest/v1/tracks?select=*&album_id=eq.' +
-    encodeURIComponent(selectedAlbum.id) +
+    encodeURIComponent(albumId) +
     '&order=sort_order.asc'
   );
+
+  if (!selectedAlbum || String(selectedAlbum.id) !== String(albumId)) {
+    return;
+  }
 
   $('trackList').innerHTML = list.length
     ? list.map(track => `
       <div class="item">
         <strong>${esc(track.title)}</strong>
         · ${track.published ? 'опубликована' : 'черновик'}
-
         <button
           type="button"
           class="secondary"
           data-edit-track="${esc(track.id)}"
         >Изменить</button>
-
         <button
           type="button"
           class="danger"
@@ -393,8 +373,7 @@ async function refreshTracks() {
     `).join('')
     : '<p class="muted">В этом альбоме пока нет песен.</p>';
 
-  $('trackList')
-    .querySelectorAll('[data-edit-track]')
+  $('trackList').querySelectorAll('[data-edit-track]')
     .forEach(button => {
       button.addEventListener('click', () => {
         const track = list.find(item =>
@@ -410,27 +389,16 @@ async function refreshTracks() {
 
         linkFields('trackLinks', track.links || {});
 
-        msg(
-          'Редактирование песни: ' +
-          (track.title || 'без названия') +
-          '. Если новый MP3 не выбран, прежний файл сохранится.'
-        );
-
-        $('trackTitle').scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
+        msg('Редактирование песни: ' + (track.title || 'без названия'));
       });
     });
 
-  $('trackList')
-    .querySelectorAll('[data-del-track]')
+  $('trackList').querySelectorAll('[data-del-track]')
     .forEach(button => {
       button.addEventListener('click', () => {
-        deleteTrack(button.dataset.delTrack)
-          .catch(error => {
-            msg('Ошибка удаления песни: ' + error.message);
-          });
+        deleteTrack(button.dataset.delTrack).catch(error => {
+          msg('Ошибка удаления песни: ' + error.message);
+        });
       });
     });
 }
@@ -438,15 +406,29 @@ async function refreshTracks() {
 async function saveAlbum() {
   const id = $('albumId').value.trim();
 
+  if (creatingAlbum && id) {
+    throw new Error(
+      'ID старого альбома не очищен. Нажми «Новый альбом» ещё раз.'
+    );
+  }
+
   const existing = id
     ? albums.find(item => String(item.id) === String(id))
     : null;
 
-  let coverUrl =
-    existing?.cover_url ||
-    selectedAlbum?.cover_url ||
-    null;
+  if (id && !existing) {
+    throw new Error(
+      'Не удалось подтвердить выбранный альбом. Обнови страницу.'
+    );
+  }
 
+  const title = $('albumTitle').value.trim();
+
+  if (!title) {
+    throw new Error('Укажи название альбома.');
+  }
+
+  let coverUrl = existing?.cover_url || null;
   const file = $('coverFile').files[0];
 
   if (file) {
@@ -454,7 +436,7 @@ async function saveAlbum() {
   }
 
   const row = {
-    title: $('albumTitle').value.trim(),
+    title,
     description: $('albumDesc').value.trim(),
     sort_order: Number($('albumOrder').value) || 1,
     published: $('albumPublished').checked,
@@ -462,13 +444,30 @@ async function saveAlbum() {
     links: readLinks('albumLinks')
   };
 
-  if (!row.title) {
-    throw new Error('Укажи название альбома.');
-  }
-
   let saved;
 
-  if (id) {
+  if (creatingAlbum || !id) {
+    msg('Создаю отдельную запись нового альбома…');
+
+    const result = await request('/rest/v1/albums', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation'
+      },
+      body: JSON.stringify(row)
+    });
+
+    if (!Array.isArray(result) || !result[0]?.id) {
+      throw new Error(
+        'Supabase не вернул созданный альбом. Проверь таблицу albums. Не нажимай сохранение повторно.'
+      );
+    }
+
+    saved = result[0];
+  } else {
+    msg('Сохраняю изменения выбранного альбома…');
+
     const result = await request(
       '/rest/v1/albums?id=eq.' + encodeURIComponent(id),
       {
@@ -481,44 +480,31 @@ async function saveAlbum() {
       }
     );
 
-    saved = result?.[0];
-
-    if (!saved) {
-      saved = { ...existing, ...row, id };
+    if (!Array.isArray(result) || !result[0]?.id) {
+      throw new Error('Supabase не подтвердил обновление альбома.');
     }
-  } else {
-    const result = await request('/rest/v1/albums', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation'
-      },
-      body: JSON.stringify(row)
-    });
 
-    saved = result?.[0];
+    saved = result[0];
   }
 
-  const savedId = saved?.id || id;
-
-  selectedAlbum = saved || null;
+  creatingAlbum = false;
+  selectedAlbum = saved;
 
   await refreshAll({ keepSelected: false });
-
-  if (savedId) {
-    await selectAlbum(savedId);
-  }
+  await selectAlbum(saved.id);
 
   msg(
-    'Альбом сохранён. Главная страница получит обновлённые данные из Supabase.'
+    'Альбом «' + saved.title +
+    '» сохранён. ID: ' + saved.id
   );
 }
 
 async function saveTrack() {
-  if (!selectedAlbum) {
-    throw new Error('Сначала создай или выбери альбом.');
+  if (!selectedAlbum || creatingAlbum) {
+    throw new Error('Сначала сохрани новый альбом, затем добавляй песни.');
   }
 
+  const albumId = selectedAlbum.id;
   const id = $('trackId').value.trim();
   const title = $('trackTitle').value.trim();
 
@@ -527,16 +513,19 @@ async function saveTrack() {
   }
 
   const file = $('audioFile').files[0];
-
   let audioUrl = file ? await upload(file) : null;
 
   if (id && !audioUrl) {
     const oldRows = await request(
-      '/rest/v1/tracks?select=audio_url&id=eq.' +
+      '/rest/v1/tracks?select=audio_url,album_id&id=eq.' +
       encodeURIComponent(id)
     );
 
-    audioUrl = oldRows[0]?.audio_url || null;
+    if (!oldRows.length || String(oldRows[0].album_id) !== String(albumId)) {
+      throw new Error('Песня не принадлежит выбранному альбому.');
+    }
+
+    audioUrl = oldRows[0].audio_url || null;
   }
 
   if (!audioUrl) {
@@ -544,7 +533,7 @@ async function saveTrack() {
   }
 
   const row = {
-    album_id: selectedAlbum.id,
+    album_id: albumId,
     title,
     audio_url: audioUrl,
     published: $('trackPublished').checked,
@@ -566,7 +555,7 @@ async function saveTrack() {
   } else {
     const existing = await request(
       '/rest/v1/tracks?select=id&album_id=eq.' +
-      encodeURIComponent(selectedAlbum.id)
+      encodeURIComponent(albumId)
     );
 
     row.sort_order = existing.length + 1;
@@ -581,13 +570,12 @@ async function saveTrack() {
     });
   }
 
-  clearTrackForm();
+  if (selectedAlbum && String(selectedAlbum.id) === String(albumId)) {
+    clearTrackForm();
+    await refreshTracks();
+  }
 
-  await refreshTracks();
-
-  msg(
-    'Песня сохранена. Публичная страница покажет её, если альбом и песня опубликованы.'
-  );
+  msg('Песня сохранена в альбоме.');
 }
 
 async function deleteTrack(id) {
@@ -599,7 +587,6 @@ async function deleteTrack(id) {
   );
 
   clearTrackForm();
-
   await refreshTracks();
 
   msg('Песня удалена из каталога. Файл в хранилище оставлен.');
@@ -677,6 +664,7 @@ $('logoutBtn').addEventListener('click', () => {
   user = null;
   albums = [];
   selectedAlbum = null;
+  creatingAlbum = false;
 
   $('panel').hidden = true;
   $('panel').classList.add('hidden');
