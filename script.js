@@ -198,6 +198,23 @@ function updateHeroImage(imageUrl) {
 function updateAlbumView(album) {
   setText('heroAlbum', album.title || 'ÉLEÓNÓRA');
 
+  let description = $('albumDescription');
+
+  if (!description) {
+    description = document.createElement('p');
+    description.id = 'albumDescription';
+    description.style.textAlign = 'center';
+    description.style.color = '#d8c5b5';
+    description.style.lineHeight = '1.7';
+    description.style.margin = '12px auto 20px';
+    description.style.maxWidth = '700px';
+    const title = $('heroAlbum');
+    if (title) title.insertAdjacentElement('afterend', description);
+  }
+
+  description.textContent = album.description || '';
+  description.hidden = !album.description;
+
   const heroImage =
     album.cover_url || 'assets/eleonora-hero.jpeg';
 
